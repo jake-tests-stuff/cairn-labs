@@ -736,6 +736,7 @@ select.crin{ appearance:none; }
 .xpn{ font-weight:700; font-size:15px; } .xpn i{ font-style:normal; font-size:11px; color:var(--accent); margin-left:4px; }
 .xpm{ grid-column:1; font-size:12.5px; color:var(--muted); } .xpa{ grid-row:1 / span 2; grid-column:2; align-self:center; font-size:22px; color:var(--accent); width:30px; text-align:center; }
 .wkmode{ margin-bottom:2px; } .wkex{ border-top:1px solid var(--line); padding-top:8px; margin-top:4px; display:flex; flex-direction:column; gap:2px; }
+.cardlinks{ display:flex; gap:16px; flex-wrap:wrap; } .cardlinks:empty{ display:none; }
 .histlink{ align-self:flex-start; background:transparent; border:0; padding:4px 0; color:var(--accent); font:inherit; font-size:13px; font-weight:700; }
 .exhstats{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:8px 0; } .exhstats .sv{ font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .exhstats .stat{ min-width:0; padding:10px; }
 .exhrow .exhead{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
@@ -1569,7 +1570,7 @@ function renderDayInner(){
         ${(() => { const pr = priorPerf[item.ex]; const sg = (!(item.lift && (item.tw != null || item.pct != null)) && pr) ? suggestNext(item, pr, priorPerf2[item.ex]) : null; return sg ? `<div class="notes">${esc(sg.note)}</div>` : ''; })()}
         ${item.notes ? `<div class="notes">${esc(item.notes)}</div>` : ''}
         ${exNoteHtml(item.ex)}
-        ${!isWarm(item.ex) && (item.sets != null || isCardioName(item.ex)) ? `<button class="histlink" data-exhist="${esc(item.ex)}">History &rsaquo;</button>` : ''}
+        <div class="cardlinks">${!isWarm(item.ex) && (item.sets != null || isCardioName(item.ex)) ? `<button class="histlink" data-exhist="${esc(item.ex)}">History &rsaquo;</button>` : ''}${(() => { const s = !editMode && !item.hidden && ssInfo(item.k); return s && s.canLink ? `<button class="histlink" data-link="${item.k}">${s.linked ? 'Unlink superset' : 'Superset with next'}</button>` : ''; })()}</div>
         ${editControls}
       </div>`;
   });
@@ -1736,6 +1737,12 @@ function wireAddForm(){
   }
 }
 
+document.addEventListener('click', async e => { // superset toggle on the card (outside Edit mode)
+  const b = e.target.closest && e.target.closest('.cardlinks [data-link]'); if (!b) return;
+  e.preventDefault(); const k = b.dataset.link, set = new Set(dayEdit.links || []);
+  set.has(k) ? set.delete(k) : set.add(k); dayEdit.links = Array.from(set);
+  renderDay(); try{ await saveDayEdit(); }catch(err){ console.warn(err); }
+});
 function wireEditControls(){
   document.querySelectorAll('[data-link]').forEach(btn => {
     btn.onclick = async () => {
@@ -6686,7 +6693,7 @@ function renderAccount(){
   main.innerHTML = `
     <div class="card"><div class="exname">You</div>
       <div class="notes" id="acctLine"></div>
-      <div class="notes" style="opacity:.6;">App version v55</div>
+      <div class="notes" style="opacity:.6;">App version v56</div>
       ${window.CAIRN_FRESH ? '<div class="notes">This is a test version. Everything you log stays on this phone only, and a different phone starts blank.</div><button class="ghostbtn danger" id="acctReset" style="align-self:flex-start;">Erase and start over</button>' : '<button class="ghostbtn" id="acctOut" style="align-self:flex-start;">Sign out</button>'}
     </div>
     <div class="card"><div class="exname">Your data</div>
