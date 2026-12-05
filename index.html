@@ -119,6 +119,7 @@ main{ flex:1; padding-block:14px 90px; display:flex; flex-direction:column; gap:
 .card .exhead{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
 .card .exname{ font-family:var(--serif); font-weight:600; font-size:17px; text-transform:none; letter-spacing:0; }
 .card .chips{ display:flex; gap:6px; flex-wrap:wrap; }
+.chipbtn{ font:inherit; cursor:pointer; color:var(--accent) !important; }
 .chip{ font-size:11.5px; color:var(--muted); background:var(--surface2); border:1px solid var(--line); border-radius:20px; padding:3px 8px; white-space:nowrap; }
 .chip.wt{ color:var(--accent-fg); background:var(--accent); border-color:var(--accent); font-weight:600; }
 .card .notes{ color:var(--muted); font-size:12.5px; }
@@ -1474,7 +1475,8 @@ function renderDayInner(){
     if (item.rec) chips.push(`<span class="chip rec">rec ${item.rec.from}&rarr;${item.rec.to} sets</span>`);
     if (tw != null && recScale()<1 && item.pct!=null) chips.push(`<span class="chip rec">&minus;10%</span>`);
     if (item.rpe) chips.push(`<span class="chip">RPE ${esc(item.rpe)}</span>`);
-    if (item.rest && item.rest !== '-') chips.push(`<span class="chip">rest ${esc(item.rest)}</span>`);
+    if (item.sets != null && !isWarm(item.ex)){ const rr = restFor(item); chips.push(`<button class="chip chipbtn" data-restx="${item.k}" aria-label="Change rest">${rr && rr !== '-' ? 'rest ' + esc(rr) : '+ rest'}</button>`); }
+    else if (item.rest && item.rest !== '-') chips.push(`<span class="chip">rest ${esc(item.rest)}</span>`);
     const muscles = musclesFor(item);
     const muscleChips = muscles.map(m => `<span class="mchip">${m}</span>`).join('');
     const miniFig = miniMuscles(item);
@@ -4213,6 +4215,24 @@ async function pushSmartSync(){
 
 /* ================= REST TIMER ================= */
 let restT = null, restInt = null;
+/* rest per exercise: your own setting wins over the plan's, and sticks to that exercise every time */
+function restFor(item){ const m = settings.restByEx || {}; return m[item.ex] || item.rest; }
+function openRestPicker(key){
+  const it = findItem(key); if (!it) return;
+  const mine = (settings.restByEx || {})[it.ex];
+  const opts = [['30 sec',30],['45 sec',45],['60 sec',60],['90 sec',90],['2 min',120],['2-3 min',150],['3 min',180],['3-5 min',240],['5 min',300]];
+  openSheet(`<div class="plhead"><div><div class="brand">REST</div><h2 style="font-size:22px;">${esc(it.ex)}</h2></div><button class="ghostbtn" id="rpX" style="flex:none;">Close</button></div>
+    <div class="notes">Pick the rest after each set. It sticks to this exercise every time it shows up.${it.rest && it.rest !== '-' ? ' The plan says ' + esc(it.rest) + '.' : ''}</div>
+    <div class="xpmus" style="flex-wrap:wrap;">${opts.map(([l]) => `<button class="rtchip ${restFor(it) === l ? 'on' : ''}" data-rp="${l}">${l}</button>`).join('')}</div>
+    <div class="addbtnrow"><input type="number" inputmode="numeric" id="rpSec" class="crin" placeholder="Custom (seconds)" style="flex:1;"><button class="savebtn" id="rpSave" style="flex:none;">Set</button></div>
+    ${mine ? `<button class="ghostbtn" id="rpReset">Use the plan's rest${it.rest && it.rest !== '-' ? ' (' + esc(it.rest) + ')' : ''}</button>` : ''}`);
+  const done = (v) => { settings.restByEx = Object.assign({}, settings.restByEx || {}); if (v) settings.restByEx[it.ex] = v; else delete settings.restByEx[it.ex]; saveSettings(); closeSheet(); renderDay(); };
+  document.getElementById('rpX').onclick = closeSheet;
+  document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => done(b.dataset.rp));
+  document.getElementById('rpSave').onclick = () => { const n = Math.round(Number(document.getElementById('rpSec').value)); if (n > 0) done(n % 60 === 0 && n >= 120 ? (n / 60) + ' min' : n + ' sec'); };
+  const r = document.getElementById('rpReset'); if (r) r.onclick = () => done(null);
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-restx]'); if (b){ e.preventDefault(); e.stopPropagation(); openRestPicker(b.dataset.restx); } });
 function parseRestSec(s){
   if (!s || s==='-') return null;
   const m = String(s).match(/(\d+)(?:\s*-\s*(\d+))?\s*(sec|min)/i);
@@ -4230,7 +4250,7 @@ function startRest(key, idx){
   const it = findItem(key);
   if (!it || isWarm(it.ex)) return;
   const ss = ssInfo(key), hop = !!(ss && ss.inGroup && !ss.last);
-  const sec = hop ? 15 : parseRestSec(it.rest);
+  const sec = hop ? 15 : parseRestSec(restFor(it));
   if (!sec) return;
   primeBeep();
   restT = { end: Date.now()+sec*1000, total: sec, label: hop ? 'Superset: go to ' + ss.next : it.ex.replace(/\s*\((PRIMARY|secondary)\)/,''), fired:false, src: key + '#' + idx };
@@ -6666,7 +6686,7 @@ function renderAccount(){
   main.innerHTML = `
     <div class="card"><div class="exname">You</div>
       <div class="notes" id="acctLine"></div>
-      <div class="notes" style="opacity:.6;">App version v54</div>
+      <div class="notes" style="opacity:.6;">App version v55</div>
       ${window.CAIRN_FRESH ? '<div class="notes">This is a test version. Everything you log stays on this phone only, and a different phone starts blank.</div><button class="ghostbtn danger" id="acctReset" style="align-self:flex-start;">Erase and start over</button>' : '<button class="ghostbtn" id="acctOut" style="align-self:flex-start;">Sign out</button>'}
     </div>
     <div class="card"><div class="exname">Your data</div>
