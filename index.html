@@ -738,6 +738,7 @@ select.crin{ appearance:none; }
 .xpm{ grid-column:1; font-size:12.5px; color:var(--muted); } .xpa{ grid-row:1 / span 2; grid-column:2; align-self:center; font-size:22px; color:var(--accent); width:30px; text-align:center; }
 .wkmode{ margin-bottom:2px; } .wkex{ border-top:1px solid var(--line); padding-top:8px; margin-top:4px; display:flex; flex-direction:column; gap:2px; }
 .cardlinks{ display:flex; gap:16px; flex-wrap:wrap; } .cardlinks:empty{ display:none; }
+.wnlist{ display:flex; flex-direction:column; gap:10px; margin-top:6px; } .wnitem{ display:flex; flex-direction:column; gap:2px; } .wnitem b{ font-size:15px; }
 .histlink{ align-self:flex-start; background:transparent; border:0; padding:4px 0; color:var(--accent); font:inherit; font-size:13px; font-weight:700; }
 .exhstats{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:8px 0; } .exhstats .sv{ font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .exhstats .stat{ min-width:0; padding:10px; }
 .exhrow .exhead{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
@@ -1142,6 +1143,7 @@ async function init(){
   watchDayEdit();
   watchReady();
   watchSkips();
+  setTimeout(maybeWhatsNew, 2000);
   setTimeout(maybeWeeklyPopup, 2500);
   watchDeload();
   watchExNotes();
@@ -4516,6 +4518,31 @@ function wkSetsTxt(sets){
 }
 const pctTxt = (c) => c == null ? 'first time logged' : c >= 0.02 ? '▲ ' + Math.round(c * 100) + '%' : c <= -0.05 ? '▼ ' + Math.round(-c * 100) + '%' : 'even';
 /* ---- weekly summary pop-up: the first time the app opens after Sunday's summary time ---- */
+const WHATS_NEW = [ // newest first; only bigger features get an entry
+  { v:58, title:'New in Cairn', items:[
+    ['Rest per exercise', 'Tap the rest chip on any exercise to set its rest. It sticks to that exercise every time.'],
+    ['Supersets', 'Tap "Superset with next" on a card to pair two exercises (A1 / A2). The timer gives you 15 seconds to switch.'],
+    ['Rest in your own plans', 'The plan builder now has a rest picker for each exercise.'],
+    ['Exercise history', 'Tap History on any exercise to see every session, your best marks and a trend chart.'],
+    ['Weekly summary', 'Short or in-depth recap of your week. It pops up Sunday evening.'] ] },
+];
+/* ===== what's new: a one-time card after bigger updates ===== */
+function whatsNewSeen(){ try{ return Number(localStorage.getItem('cairn_whatsnew') || 0); }catch(e){ return 1e9; } }
+function markWhatsNew(v){ try{ localStorage.setItem('cairn_whatsnew', String(v)); }catch(e){} }
+let wnTries = 0;
+function maybeWhatsNew(){
+  const latest = WHATS_NEW.length ? WHATS_NEW[0].v : 0, seen = whatsNewSeen();
+  if (!latest || seen >= latest) return;
+  if (document.getElementById('welcome')){ markWhatsNew(latest); return; } // brand-new install: nothing is "new" yet
+  const sh = document.getElementById('sheet');
+  if (sh && !sh.hidden){ if (++wnTries < 40) setTimeout(maybeWhatsNew, 3000); return; }
+  const fresh = WHATS_NEW.filter(x => x.v > seen).slice(0, 3);
+  markWhatsNew(latest);
+  openSheet(`<div class="plhead"><div><div class="brand">WHAT'S NEW</div><h2 style="font-size:24px;">${esc(fresh[0].title)}</h2></div><button class="ghostbtn" id="wnX" style="flex:none;">Got it</button></div>
+    ${fresh.map((x, n) => `${n ? `<div class="jlabel" style="margin-top:6px;">${esc(x.title)}</div>` : ''}<div class="wnlist">${x.items.map(t => `<div class="wnitem"><b>${esc(t[0])}</b><span class="notes">${esc(t[1])}</span></div>`).join('')}</div>`).join('')}`);
+  document.getElementById('wnX').onclick = closeSheet;
+}
+
 function summaryWeek(){
   const p = typeof pushPrefs === 'function' ? pushPrefs() : { weeklyTime:'19:00' };
   const [hh, mm] = String(p.weeklyTime || '19:00').split(':').map(Number);
@@ -6696,7 +6723,7 @@ function renderAccount(){
   main.innerHTML = `
     <div class="card"><div class="exname">You</div>
       <div class="notes" id="acctLine"></div>
-      <div class="notes" style="opacity:.6;">App version v57</div>
+      <div class="notes" style="opacity:.6;">App version v58</div>
       ${window.CAIRN_FRESH ? '<div class="notes">This is a test version. Everything you log stays on this phone only, and a different phone starts blank.</div><button class="ghostbtn danger" id="acctReset" style="align-self:flex-start;">Erase and start over</button>' : '<button class="ghostbtn" id="acctOut" style="align-self:flex-start;">Sign out</button>'}
     </div>
     <div class="card"><div class="exname">Your data</div>
